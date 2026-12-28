@@ -26,7 +26,7 @@ small{display:block;color:var(--mute);margin-top:10px;text-align:center}
 </head>
 <body>
 <header><h1>Gold</h1><button id="go">به‌روزرسانی</button></header>
-<section class="hero">قیمت واقعی هر گرم ۱۸ عیار<b id="real">—</b>تومان</section>
+<section class="hero">قیمت واقعی هر گرم ۱۸ عیار<b id="real">—</b>تومان<div id="basis"></div></section>
 <ul id="list"></ul>
 <small id="status">اگر این متن ثابت ماند، فایل در پیش‌نمایش باز شده؛ آن را از آدرس اینترنتی در مرورگر باز کنید.</small>
 <small>قیمت‌ها به تومان و انس به دلار است. اگر عددی دریافت نشد، می‌توانید آن را دستی وارد کنید.</small>
@@ -37,7 +37,9 @@ for(const k in items)$('list').insertAdjacentHTML('beforeend',`<li><label for="$
 const num=s=>parseFloat(String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[^\d.]/g,''));
 const set=(k,v)=>{if(v>0){$(k).value=v.toLocaleString('en-US',{maximumFractionDigits:k==='ons'?2:0});return true}return false};
 function calc(){
-  const r=num($('ons').value)*num($('usd').value)*0.75/31.1035;
+  const usd=num($('usd').value),rate=usd>0?usd:num($('usdt').value);
+  $('basis').textContent=usd>0?'با نرخ دلار':rate>0?'با نرخ تتر (دلار دریافت نشد)':'';
+  const r=num($('ons').value)*rate*0.75/31.1035;
   $('real').textContent=r>0?Math.round(r).toLocaleString('fa-IR'):'—';
 }
 const json=async u=>{const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw 0;return r.json()};
@@ -48,7 +50,7 @@ async function load(){
   const got=new Set();
   const put=(k,v)=>{if(set(k,v))got.add(k)};
   const tgju=json('https://call1.tgju.org/ajax.json?_='+Date.now()).then(d=>d.current);
-  const backup=json('https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json').then(d=>d.data);
+  const backup=Promise.any(['https://hidevs.github.io/tabloo/data/latest-toman.json','https://cdn.jsdelivr.net/gh/hidevs/tabloo@main/data/latest-toman.json','https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json'].map(u=>json(u).then(d=>{if(!Array.isArray(d.data))throw 0;return d.data})));
   const [t,bk,nob,xau]=await Promise.allSettled([tgju,backup,
     json('https://apiv2.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls'),
     json('https://api.gold-api.com/price/XAU')]);
@@ -66,7 +68,7 @@ async function load(){
     fill('usd',x=>x.symbol==='USD_IRR_FREE');
     fill('usdt',x=>x.symbol==='USDT_IRR');
     fill('g18',x=>x.symbol==='GOLD_18K_IRR');
-    fill('mes',x=>x.currency==='IRT'&&x.name_fa?.includes('مثقال'));
+    fill('mes',x=>x.currency==='IRT'&&(x.name_fa?.includes('مثقال')||/MESGHAL|MITHQAL/.test(x.symbol)));
     fill('ons',x=>x.currency==='USD'&&/^(انس|اونس)( جهانی)? طلا|^(انس|اونس) جهانی$/.test(x.name_fa||''));
   }
   const missing=Object.keys(items).filter(k=>!got.has(k)).map(k=>items[k]);
