@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gold">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14231d;--mute:#66756e;--gold:#8a6410;--hero:#123c30;--heroGold:#f1cd6b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1714;--card:#15231e;--ink:#e8f0ec;--mute:#93a59d;--gold:#e5bd58;--hero:#1b4a3b;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;max-width:440px;margin:auto;padding:20px 16px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{color:var(--gold);font-size:28px}
+button{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--gold);border-radius:20px;padding:6px 16px}
+.hero{background:var(--hero);color:#fff;border-radius:20px;padding:24px;text-align:center}
+.hero b{display:block;font-size:42px;color:var(--heroGold)}
+ul{list-style:none;padding:0;background:var(--card);border-radius:16px;margin-top:14px}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--bg)}
+input{font:inherit;font-weight:600;width:55%;background:transparent;color:var(--ink);border:0;text-align:left;direction:ltr}
+small{display:block;color:var(--mute);margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Gold</h1><button id="go">به‌روزرسانی</button></header>
+<section class="hero">قیمت واقعی هر گرم ۱۸ عیار<b id="real">—</b>تومان<div id="basis"></div></section>
+<ul id="list"></ul>
+<small id="status">اگر این متن ثابت ماند، فایل در پیش‌نمایش باز شده؛ آن را از آدرس اینترنتی در مرورگر باز کنید.</small>
+<small>قیمت‌ها به تومان و انس به دلار است. اگر عددی دریافت نشد، می‌توانید آن را دستی وارد کنید.</small>
+<script>
+const items={usd:'نرخ دلار',usdt:'نرخ تتر',g18:'طلای ۱۸ عیار',mes:'مثقال داخلی',ons:'انس جهانی'};
+const $=id=>document.getElementById(id);
+for(const k in items)$('list').insertAdjacentHTML('beforeend',`<li><label for="${k}">${items[k]}</label><input id="${k}" inputmode="decimal" placeholder="—"></li>`);
+const num=s=>parseFloat(String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[^\d.]/g,''));
+const set=(k,v)=>{if(v>0){$(k).value=v.toLocaleString('en-US',{maximumFractionDigits:k==='ons'?2:0});return true}return false};
+function calc(){
+  const usd=num($('usd').value),rate=usd>0?usd:num($('usdt').value);
+  $('basis').textContent=usd>0?'با نرخ دلار':rate>0?'با نرخ تتر (دلار دریافت نشد)':'';
+  const r=num($('ons').value)*rate*0.75/31.1035;
+  $('real').textContent=r>0?Math.round(r).toLocaleString('fa-IR'):'—';
+}
+const json=async u=>{const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw 0;return r.json()};
+let busy=false;
+async function load(){
+  if(busy||document.activeElement.tagName==='INPUT')return;
+  busy=true;$('status').textContent='در حال دریافت…';
+  const got=new Set();
+  const put=(k,v)=>{if(set(k,v))got.add(k)};
+  const tgju=json('https://call1.tgju.org/ajax.json?_='+Date.now()).then(d=>d.current);
+  const backup=Promise.any(['https://hidevs.github.io/tabloo/data/latest-toman.json','https://cdn.jsdelivr.net/gh/hidevs/tabloo@main/data/latest-toman.json','https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json'].map(u=>json(u).then(d=>{if(!Array.isArray(d.data))throw 0;return d.data})));
+  const [t,bk,nob,xau]=await Promise.allSettled([tgju,backup,
+    json('https://apiv2.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls'),
+    json('https://api.gold-api.com/price/XAU')]);
+  if(xau.status==='fulfilled')put('ons',xau.value.price);
+  if(nob.status==='fulfilled')put('usdt',num(nob.value.stats?.['usdt-rls']?.latest)/10);
+  if(t.status==='fulfilled'&&t.value){
+    const p=s=>num(t.value[s]?.p);
+    put('usd',p('price_dollar_rl')/10);put('g18',p('geram18')/10);put('mes',p('mesghal')/10);
+    if(!got.has('ons'))put('ons',p('ons'));
+  }
+  let late=false;
+  if(bk.status==='fulfilled'&&Array.isArray(bk.value)){
+    const by=f=>bk.value.find(f)?.price;
+    const fill=(k,f)=>{if(!got.has(k)){put(k,by(f));if(got.has(k))late=true}};
+    fill('usd',x=>x.symbol==='USD_IRR_FREE');
+    fill('usdt',x=>x.symbol==='USDT_IRR');
+    fill('g18',x=>x.symbol==='GOLD_18K_IRR');
+    fill('mes',x=>x.currency==='IRT'&&(x.name_fa?.includes('مثقال')||/MESGHAL|MITHQAL/.test(x.symbol)));
+    fill('ons',x=>x.currency==='USD'&&/^(انس|اونس)( جهانی)? طلا|^(انس|اونس) جهانی$/.test(x.name_fa||''));
+  }
+  const missing=Object.keys(items).filter(k=>!got.has(k)).map(k=>items[k]);
+  $('status').textContent=(missing.length?'دریافت نشد: '+missing.join('، ')+' | ':'')+(late?'بخشی از قیمت‌ها از منبع پشتیبان (با تأخیر) | ':'')+'آخرین تلاش: '+new Date().toLocaleTimeString('fa-IR');
+  calc();busy=false;
+}
+$('list').addEventListener('input',calc);
+$('go').onclick=load;
+load();setInterval(load,60000);
+</script>
+</body>
+</html>
