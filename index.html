@@ -25,7 +25,7 @@ small{display:block;color:var(--mute);margin-top:10px;text-align:center}
 </style>
 </head>
 <body>
-<header><h1>Gold <span style="font-size:12px">v3</span></h1><button id="go">به‌روزرسانی</button></header>
+<header><h1>Gold <span style="font-size:12px">v4</span></h1><button id="go">به‌روزرسانی</button></header>
 <section class="hero">قیمت واقعی هر گرم ۱۸ عیار<b id="real">—</b>تومان<div id="basis"></div></section>
 <ul id="list"></ul>
 <small id="status">اگر این متن ثابت ماند، فایل در پیش‌نمایش باز شده؛ آن را از آدرس اینترنتی در مرورگر باز کنید.</small>
@@ -49,7 +49,7 @@ async function load(){
   busy=true;$('status').textContent='در حال دریافت…';
   const got=new Set();
   const put=(k,v)=>{if(set(k,v))got.add(k)};
-  const tgju=json('https://call1.tgju.org/ajax.json?_='+Date.now()).then(d=>d.current);
+  const tgju=json('https://goold.afavazli.workers.dev/?_='+Date.now()).then(d=>d.current);
   const srcs=['https://hidevs.github.io/tabloo/data/latest-toman.json','https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json'];
   let stamp='';
   const backup=Promise.allSettled(srcs.map(u=>json(u))).then(rs=>{
@@ -64,7 +64,10 @@ async function load(){
     json('https://api.gold-api.com/price/XAU')]);
   if(xau.status==='fulfilled')put('ons',xau.value.price);
   if(nob.status==='fulfilled')put('usdt',num(nob.value.stats?.['usdt-rls']?.latest)/10);
+  let when='';
   if(t.status==='fulfilled'&&t.value){
+    const d=t.value.price_dollar_rl?.ts;
+    if(d)when='قیمت دلار TGJU مربوط به '+new Date(d.replace(' ','T')+'+03:30').toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran',month:'long',day:'numeric'})+' | ';
     const p=s=>num(t.value[s]?.p);
     put('usd',p('price_dollar_rl')/10);put('g18',p('geram18')/10);put('mes',p('mesghal')/10);
     if(!got.has('ons'))put('ons',p('ons'));
@@ -80,7 +83,7 @@ async function load(){
     fill('ons',x=>x.currency==='USD'&&/^(انس|اونس)( جهانی)? طلا|^(انس|اونس) جهانی$/.test(x.name_fa||''));
   }
   const missing=Object.keys(items).filter(k=>!got.has(k)).map(k=>items[k]);
-  $('status').textContent=(missing.length?'دریافت نشد: '+missing.join('، ')+' | ':'')+(late?'دلار و طلا از منبع پشتیبان، مربوط به '+new Date(stamp).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})+' | ':'')+'آخرین تلاش: '+new Date().toLocaleTimeString('fa-IR');
+  $('status').textContent=(missing.length?'دریافت نشد: '+missing.join('، ')+' | ':'')+(late?'دلار و طلا از منبع پشتیبان، مربوط به '+new Date(stamp).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})+' | ':'')+when+'آخرین تلاش: '+new Date().toLocaleTimeString('fa-IR');
   calc();busy=false;
 }
 $('list').addEventListener('input',calc);
